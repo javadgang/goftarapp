@@ -21,21 +21,24 @@
     <section class="workspace">
       <aside class="control-panel">
         <div class="panel-head"><span class="mic-orb">🎙</span><div><b>شروع گفتارنگاری</b><small>میکروفون یا فایل صوتی</small></div></div>
-        <div class="mode-label">روش تشخیص گفتار</div>
-        <div class="mode-switch"><button class="mode active" data-mode="online">آنلاین <small>پشتیبانی مرورگر</small></button><button class="mode" data-mode="offline">آفلاین <small>در صورت پشتیبانی دستگاه</small></button></div>
+        <div class="mode-label">روش تشخیص گفتار زنده</div>
+        <div class="mode-switch"><button class="mode active" data-mode="online">آنلاین <small>پشتیبانی مرورگر</small></button><button class="mode" data-mode="offline">محلی <small>روی دستگاه</small></button></div>
         <label class="field-label" for="language">زبان گفتار</label>
         <select id="language"><option value="fa-IR">فارسی</option><option value="ar-SA">عربی</option><option value="en-US">انگلیسی</option></select>
         <button id="recordBtn" class="record-btn"><span>●</span> شروع ضبط</button>
         <div class="record-hint" id="recordHint">برای شروع، اجازه دسترسی به میکروفون را بده.</div>
-        <div class="or"><span>یا</span></div>
-        <label class="upload-btn"> <span>↥</span> انتخاب فایل صوتی <input id="audioFile" type="file" accept="audio/*"></label>
-        <p class="tiny-note">پخش فایل در این نسخه فعال است؛ تبدیل خودکار فایل صوتی در مرحله اتصال موتور پردازش اضافه می‌شود.</p>
+        <div class="or"><span>یا فایل صوتی</span></div>
+        <label class="upload-btn"><span>↥</span> انتخاب فایل صوتی<input id="audioFile" type="file" accept="audio/*"></label>
+        <div id="fileInfo" class="file-info" hidden></div>
+        <audio id="audioPlayer" controls hidden></audio>
+        <button id="transcribeBtn" class="transcribe-btn" disabled>تبدیل فایل به متن</button>
+        <div id="transcribeStatus" class="transcribe-status" role="status" aria-live="polite">پس از انتخاب فایل، دکمه تبدیل فعال می‌شود.</div>
+        <p class="tiny-note">فایل برای پردازش به سرور ارسال نمی‌شود. موتور تشخیص در اولین استفاده دانلود و روی دستگاه اجرا می‌شود.</p>
       </aside>
       <section class="editor-panel">
         <div class="editor-head"><div><b>متن پیاده‌سازی‌شده</b><small id="editorState">آماده دریافت گفتار</small></div><div class="editor-tools"><button id="copyBtn" class="tool-btn">کپی متن</button><button id="saveBtn" class="tool-btn primary">ذخیره</button></div></div>
         <textarea id="transcript" placeholder="متن گفتار شما اینجا نمایش داده می‌شود..."></textarea>
         <div class="editor-foot"><span id="wordCount">۰ واژه</span><span>قابل ویرایش</span></div>
-        <audio id="audioPlayer" controls hidden></audio>
       </section>
     </section>
     <section class="history">
