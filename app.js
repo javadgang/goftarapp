@@ -4,7 +4,7 @@ let currentUser=null, authResumeRequested=false;
 const authPanel=$("#authPanel"), authStatus=$("#authStatus");
 function showAuth(message="برای ضبط صدا یا تبدیل فایل، ابتدا وارد حساب شو."){authPanel.hidden=false;authStatus.textContent=message;authPanel.scrollIntoView({behavior:"smooth",block:"center"})}
 function hideAuth(){authPanel.hidden=true}
-function updateAccountUI(){const loggedIn=!!currentUser;$("#accountStatus").textContent=loggedIn?("واردشده: "+(currentUser.email||"حساب گوگل")):"وارد حساب نشده‌ای";$("#logoutBtn").hidden=!loggedIn;$("#openAuthBtn").hidden=loggedIn;$("#heroAuthBtn").hidden=loggedIn}
+function updateAccountUI(){const loggedIn=!!currentUser;const meta=currentUser?.user_metadata||{};const displayName=meta.full_name||meta.name||meta.user_name||"کاربر گوگل";const avatar=meta.avatar_url||meta.picture||meta.avatar||"";$("#accountStatus").textContent=loggedIn?displayName:"وارد حساب نشده‌ای";const avatarEl=$("#profileAvatar");if(avatarEl){avatarEl.hidden=!loggedIn||!avatar;avatarEl.src=loggedIn?avatar:"";avatarEl.alt=loggedIn?displayName:""}$("#logoutBtn").hidden=!loggedIn;$("#openAuthBtn").hidden=loggedIn;$("#heroAuthBtn").hidden=loggedIn}
 async function resumePendingConversion(){if(!selectedFile||workerBusy)return;hideAuth();$("#transcribeBtn").click()}
 $("#openAuthBtn").addEventListener("click",()=>showAuth());
 $("#heroAuthBtn").addEventListener("click",()=>showAuth());
