@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s);
-const supabaseClient=window.supabase.createClient("https://pojxpkisdmqvxmftbtle.supabase.co","sb_publishable_LB9Yvb9oKi9TqJQ7thAGRQ_cTcg-ZO2",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce"}});
+const supabaseClient=window.supabase.createClient("https://pojxpkisdmqvxmftbtle.supabase.co","sb_publishable_LB9Yvb9oKi9TqJQ7thAGRQ_cTcg-ZO2",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"implicit"}});
 let currentUser=null, authResumeRequested=false;
 const authPanel=$("#authPanel"), authStatus=$("#authStatus");
 function showAuth(message="برای ضبط صدا یا تبدیل فایل، ابتدا وارد حساب شو."){authPanel.hidden=false;authStatus.textContent=message;authPanel.scrollIntoView({behavior:"smooth",block:"center"})}
