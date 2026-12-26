@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s);
-const supabaseClient=window.supabase.createClient("https://pojxpkisdmqvxmftbtle.supabase.co","sb_publishable_LB9Yvb9oKi9TqJQ7thAGRQ_cTcg-ZO2");
+const supabaseClient=window.supabase.createClient("https://pojxpkisdmqvxmftbtle.supabase.co","sb_publishable_LB9Yvb9oKi9TqJQ7thAGRQ_cTcg-ZO2",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"implicit"}});
 let currentUser=null, authResumeRequested=false;
 const authPanel=$("#authPanel"), authStatus=$("#authStatus");
 function showAuth(message="برای ضبط صدا یا تبدیل فایل، ابتدا وارد حساب شو."){authPanel.hidden=false;authStatus.textContent=message;authPanel.scrollIntoView({behavior:"smooth",block:"center"})}
@@ -10,8 +10,7 @@ $("#openAuthBtn").addEventListener("click",()=>showAuth());
 $("#heroAuthBtn").addEventListener("click",()=>showAuth());
 $("#googleAuthBtn").addEventListener("click",async()=>{const btn=$("#googleAuthBtn");btn.disabled=true;authStatus.textContent="در حال انتقال به گوگل…";const {error}=await supabaseClient.auth.signInWithOAuth({provider:"google",options:{redirectTo:window.location.origin+window.location.pathname,queryParams:{prompt:"select_account"}}});if(error){authStatus.textContent="ورود با گوگل انجام نشد: "+error.message;btn.disabled=false}});
 $("#logoutBtn").addEventListener("click",async()=>{await supabaseClient.auth.signOut()});
-supabaseClient.auth.onAuthStateChange((event,session)=>{currentUser=session?.user||null;updateAccountUI();if(currentUser){hideAuth();if(authResumeRequested){authResumeRequested=false;setTimeout(resumePendingConversion,0)}}});
-supabaseClient.auth.getSession().then(({data})=>{currentUser=data.session?.user||null;updateAccountUI()});
+supabaseClient.auth.onAuthStateChange((event,session)=>{currentUser=session?.user||null;updateAccountUI();if(currentUser){authStatus.textContent="ورود با موفقیت انجام شد.";hideAuth();if(authResumeRequested){authResumeRequested=false;setTimeout(resumePendingConversion,0)}}else if(event==="SIGNED_OUT"){authStatus.textContent="از حساب خارج شدی."}else if(event==="INITIAL_SESSION"){const params=new URLSearchParams(location.hash.slice(1));const query=new URLSearchParams(location.search);const oauthError=params.get("error_description")||query.get("error_description")||params.get("error")||query.get("error");if(oauthError){authPanel.hidden=false;authStatus.textContent="خطای ورود گوگل: "+decodeURIComponent(oauthError.replace(/\\+/g," "))}}});
 const transcript=$("#transcript"), recordBtn=$("#recordBtn"), hint=$("#recordHint");
 let recognition=null, mode="online", recording=false, deferredPrompt=null, selectedFile=null, worker=null, workerBusy=false;
 const storageKey="goftarnegar-history-v1";
