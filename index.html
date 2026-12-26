@@ -10,7 +10,7 @@
 <div class="app-shell">
   <header class="topbar">
     <a class="brand" href="#"><span class="brand-icon">گ</span><span><b>گفتارنگار</b><small>صدایت، نوشته‌ات</small></span></a>
-    <div class="top-actions"><span class="status"><i></i> آماده به کار</span><button class="icon-btn" id="installBtn" hidden title="نصب برنامه">＋ نصب</button></div>
+    <div class="top-actions"><span id="accountStatus" class="account-status">در حال بررسی حساب…</span><button id="logoutBtn" class="icon-btn" hidden>خروج</button><span class="status"><i></i> آماده به کار</span><button class="icon-btn" id="installBtn" hidden title="نصب برنامه">＋ نصب</button></div>
   </header>
   <main>
     <section class="hero">
@@ -18,7 +18,7 @@
       <h1>هر چیزی که می‌گویی،<br><em>به نوشتار تبدیل کن.</em></h1>
       <p>ضبط کن، فایل صوتی انتخاب کن و متن را ویرایش و ذخیره کن.</p>
     </section>
-    <section class="workspace">
+    <section id="authPanel" class="auth-panel" hidden><div class="auth-panel-head"><b>ورود به گفتارنگار</b><span>برای تبدیل فایل صوتی باید وارد حساب شوی.</span></div><form id="loginForm"><label for="authEmail">ایمیل</label><input id="authEmail" type="email" autocomplete="email" required placeholder="name@example.com"><label for="authPassword">گذرواژه</label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="حداقل ۶ نویسه"><div class="auth-actions"><button id="authSubmit" type="submit">ورود</button><button id="signupBtn" type="button">ساخت حساب</button></div></form><p id="authStatus" role="status">برای تبدیل فایل صوتی، ابتدا وارد حسابت شو.</p></section>\n    <section class="workspace">
       <aside class="control-panel">
         <div class="panel-head"><span class="mic-orb">🎙</span><div><b>شروع گفتارنگاری</b><small>میکروفون یا فایل صوتی</small></div></div>
         <div class="mode-label">روش تشخیص گفتار زنده</div>
@@ -48,5 +48,5 @@
   </main>
   <footer>گفتارنگار <span>نسخه آغازین · اطلاعات روی همین دستگاه ذخیره می‌شود</span></footer>
 </div>
-<script src="app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>\n<script src="app.js"></script>
 </body></html>
