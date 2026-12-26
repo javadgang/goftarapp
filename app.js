@@ -112,7 +112,68 @@ recordBtn.addEventListener("click",()=>{
 });
 $("#language").addEventListener("change",()=>{if(recording)stopRecording()});
 $("#copyBtn").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(transcript.value);$("#copyBtn").textContent="کپی شد ✓";setTimeout(()=>$("#copyBtn").textContent="کپی متن",1400)}catch(e){transcript.select();document.execCommand("copy")}});
-async function loadHistory(){const list=$("#historyList");list.innerHTML="";if(!currentUser){list.innerHTML='<div class="empty">برای دیدن تاریخچه، وارد حساب گوگل شو.</div>';return}list.innerHTML='<div class="empty">در حال دریافت تاریخچه…</div>';const {data,error}=await supabaseClient.from("transcription_history").select("id,transcript,created_at").order("created_at",{ascending:false}).limit(50);list.innerHTML="";if(error){list.innerHTML='<div class="empty">دریافت تاریخچه ناموفق بود. دوباره صفحه را تازه‌سازی کن.</div>';console.error("History load error:",error);return}if(!data||!data.length){list.innerHTML='<div class="empty">هنوز متنی در حساب تو ذخیره نشده است.</div>';return}data.forEach(item=>{const el=document.createElement("article");el.className="history-item";const p=document.createElement("p");p.textContent=item.transcript;const sm=document.createElement("small");sm.textContent=new Date(item.created_at).toLocaleString("fa-IR");el.append(p,sm);el.addEventListener("click",()=>{transcript.value=item.transcript;updateCount();window.scrollTo({top:0,behavior:"smooth"})});list.append(el)})}
+let historyItems=[];
+const selectedHistoryIds=new Set();
+function updateHistorySelection(){
+ const count=selectedHistoryIds.size;
+ $("#historySelectionInfo").textContent=count?fa(count)+" نوشته انتخاب شده":"برای ترکیب، چند نوشته را انتخاب کن.";
+ $("#mergeHistory").disabled=count<2;
+}
+async function deleteHistoryItem(id,button){
+ if(!currentUser)return;
+ if(!confirm("این نوشته برای همیشه از تاریخچه حساب حذف شود؟"))return;
+ button.disabled=true;
+ const {error}=await supabaseClient.from("transcription_history").delete().eq("id",id).eq("user_id",currentUser.id);
+ if(error){button.disabled=false;alert("حذف نوشته انجام نشد: "+error.message);return}
+ selectedHistoryIds.delete(id);
+ await loadHistory();
+}
+async function loadHistory(){
+ const list=$("#historyList");
+ list.innerHTML="";
+ selectedHistoryIds.clear();
+ updateHistorySelection();
+ if(!currentUser){list.innerHTML='<div class="empty">برای دیدن تاریخچه، وارد حساب گوگل شو.</div>';return}
+ list.innerHTML='<div class="empty">در حال دریافت تاریخچه…</div>';
+ const {data,error}=await supabaseClient.from("transcription_history").select("id,transcript,created_at").order("created_at",{ascending:false}).limit(50);
+ list.innerHTML="";
+ if(error){list.innerHTML='<div class="empty">دریافت تاریخچه ناموفق بود. دوباره صفحه را تازه‌سازی کن.</div>';console.error("History load error:",error);return}
+ historyItems=data||[];
+ if(!historyItems.length){list.innerHTML='<div class="empty">هنوز متنی در حساب تو ذخیره نشده است.</div>';return}
+ historyItems.forEach(item=>{
+  const el=document.createElement("article");el.className="history-item";
+  const top=document.createElement("div");top.className="history-item-top";
+  const checkLabel=document.createElement("label");checkLabel.className="history-select";
+  const check=document.createElement("input");check.type="checkbox";check.checked=false;check.setAttribute("aria-label","انتخاب نوشته برای ترکیب");
+  check.addEventListener("click",e=>e.stopPropagation());
+  check.addEventListener("change",()=>{if(check.checked)selectedHistoryIds.add(item.id);else selectedHistoryIds.delete(item.id);updateHistorySelection()});
+  checkLabel.append(check,document.createTextNode(" انتخاب"));
+  const del=document.createElement("button");del.type="button";del.className="history-delete";del.textContent="حذف";
+  del.addEventListener("click",e=>{e.stopPropagation();deleteHistoryItem(item.id,del)});
+  top.append(checkLabel,del);
+  const p=document.createElement("p");p.textContent=item.transcript;
+  const sm=document.createElement("small");sm.textContent=new Date(item.created_at).toLocaleString("fa-IR");
+  el.append(top,p,sm);
+  el.addEventListener("click",e=>{if(e.target.closest("button,label,input"))return;transcript.value=item.transcript;updateCount();window.scrollTo({top:0,behavior:"smooth"})});
+  list.append(el);
+ });
+}
+$("#mergeHistory").addEventListener("click",async()=>{
+ if(!currentUser||selectedHistoryIds.size<2)return;
+ const chosen=historyItems.filter(item=>selectedHistoryIds.has(item.id)).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+ const mergedText=chosen.map(item=>item.transcript.trim()).filter(Boolean).join("\n\nــــــــــــــــــــــــــــــــــــ\n\n");
+ if(!mergedText)return;
+ const btn=$("#mergeHistory");btn.disabled=true;btn.textContent="در حال ترکیب…";
+ try{
+  const {error}=await supabaseClient.from("transcription_history").insert({transcript:mergedText});
+  if(error)throw error;
+  await loadHistory();
+  transcript.value=mergedText;updateCount();
+  $("#editorState").textContent="نوشته‌های انتخاب‌شده ترکیب و به‌عنوان تاریخچه جدید ذخیره شدند.";
+  window.scrollTo({top:0,behavior:"smooth"});
+ }catch(error){alert("ترکیب نوشته‌ها انجام نشد: "+error.message);updateHistorySelection()}
+ finally{btn.textContent="ترکیب نوشته‌های انتخاب‌شده";updateHistorySelection()}
+});
 $("#saveBtn").addEventListener("click",async()=>{const text=transcript.value.trim();if(!text){$("#editorState").textContent="ابتدا متنی وارد کن.";return}if(!currentUser){showAuth("برای ذخیره تاریخچه، ابتدا با حساب گوگل وارد شو.");return}$("#saveBtn").disabled=true;try{const {error}=await supabaseClient.from("transcription_history").insert({transcript:text});if(error)throw error;await loadHistory();$("#editorState").textContent="در حساب گوگل ذخیره شد ✓"}catch(error){$("#editorState").textContent="ذخیره انجام نشد: "+error.message;console.error("History save error:",error)}finally{$("#saveBtn").disabled=false}});
 $("#clearHistory").addEventListener("click",async()=>{if(!currentUser){showAuth("برای مدیریت تاریخچه ابتدا وارد حساب شو.");return}if(!confirm("همه نوشته‌های ذخیره‌شده در حساب گوگل پاک شوند؟"))return;const {error}=await supabaseClient.from("transcription_history").delete().eq("user_id",currentUser.id);if(error){alert("پاک‌کردن تاریخچه انجام نشد: "+error.message);return}await loadHistory()});
 $("#audioFile").addEventListener("change",e=>{selectedFile=e.target.files[0]||null;const player=$("#audioPlayer"),info=$("#fileInfo"),btn=$("#transcribeBtn");if(!selectedFile){player.hidden=true;info.hidden=true;btn.disabled=true;return}if(!selectedFile.type.startsWith("audio/")){setTranscribeStatus("این فایل صوتی معتبر نیست.","error");selectedFile=null;btn.disabled=true;return}player.src=URL.createObjectURL(selectedFile);player.hidden=false;info.hidden=false;info.textContent=selectedFile.name+" · "+fa((selectedFile.size/1024/1024).toFixed(1))+" مگابایت";btn.disabled=false;setTranscribeStatus("فایل آماده تبدیل است.");hint.textContent="فایل انتخاب شد؛ برای شروع روی «تبدیل فایل به متن» بزن."});
