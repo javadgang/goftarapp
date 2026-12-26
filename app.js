@@ -21,14 +21,95 @@ function updateCount(){const t=transcript.value.trim();$("#wordCount").textConte
 function setTranscribeStatus(message,type=""){const el=$("#transcribeStatus");el.textContent=message;el.className="transcribe-status"+(type?" "+type:"")}
 transcript.addEventListener("input",updateCount);
 document.querySelectorAll(".mode").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".mode").forEach(x=>x.classList.remove("active"));b.classList.add("active");mode=b.dataset.mode;hint.textContent=mode==="offline"?"تشخیص محلی برای فایل‌ها با موتور هوش مصنوعی انجام می‌شود.":"برای گفتار زنده از قابلیت مرورگر استفاده می‌شود."}));
-function getRecognition(){const C=window.SpeechRecognition||window.webkitSpeechRecognition;if(!C)return null;const r=new C();r.lang=$("#language").value;r.continuous=true;r.interimResults=true;
- r.onstart=()=>{recording=true;recordBtn.classList.add("recording");recordBtn.innerHTML="<span>■</span> توقف ضبط";$("#editorState").textContent="در حال دریافت گفتار…";hint.textContent="در حال گوش دادن…"};
- r.onresult=e=>{let final="",interim="";for(let i=e.resultIndex;i<e.results.length;i++){const part=e.results[i][0].transcript;if(e.results[i].isFinal)final+=part+" ";else interim+=part}if(final)transcript.value=(transcript.value+" "+final).trim()+" ";$("#editorState").textContent=interim?"در حال تشخیص: "+interim:"گفتار دریافت شد";updateCount()};
- r.onerror=e=>{hint.textContent=e.error==="not-allowed"?"دسترسی میکروفون داده نشد.":"خطا در تشخیص گفتار: "+e.error;stopRecording()};
- r.onend=()=>{if(recording){try{recognition.start()}catch(e){stopRecording()}}};
- return r}
-function stopRecording(){recording=false;recordBtn.classList.remove("recording");recordBtn.innerHTML="<span>●</span> شروع ضبط";$("#editorState").textContent="ضبط متوقف شد";if(recognition){const r=recognition;recognition=null;r.onend=null;try{r.stop()}catch(e){}}}
-recordBtn.addEventListener("click",()=>{if(recording){stopRecording();return}if(!currentUser){showAuth("برای ضبط صدای خودت هم باید اول با گوگل وارد حساب شوی.");return}if(!window.isSecureContext){hint.textContent="برای استفاده از میکروفون، سایت باید روی HTTPS یا localhost اجرا شود.";return}recognition=getRecognition();if(!recognition){hint.textContent="این مرورگر از تشخیص گفتار پشتیبانی نمی‌کند. از Chrome یا Edge به‌روز استفاده کن.";return}try{recognition.start()}catch(e){hint.textContent="شروع ضبط ممکن نشد: "+e.message}});
+let recognitionRestartTimer=null;
+let recognitionRunId=0;
+function updateRecordingUI(active){
+ recordBtn.classList.toggle("recording",active);
+ recordBtn.innerHTML=active?"<span>■</span> توقف ضبط":"<span>●</span> شروع ضبط";
+}
+function startRecognitionSession(runId){
+ if(!recording||runId!==recognitionRunId||recognition)return;
+ const C=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!C){hint.textContent="این مرورگر از تشخیص گفتار پشتیبانی نمی‌کند. از Chrome یا Edge به‌روز استفاده کن.";stopRecording();return}
+ const r=new C();
+ recognition=r;
+ r.lang=$("#language").value;
+ r.continuous=true;
+ r.interimResults=true;
+ r.onstart=()=>{
+  if(runId!==recognitionRunId)return;
+  updateRecordingUI(true);
+  $("#editorState").textContent="در حال دریافت گفتار…";
+  hint.textContent="در حال گوش دادن… اگر مرورگر اتصال را قطع کند، ضبط خودکار ادامه پیدا می‌کند.";
+ };
+ r.onresult=e=>{
+  if(runId!==recognitionRunId)return;
+  let finalText="",interim="";
+  for(let i=e.resultIndex;i<e.results.length;i++){
+   const part=e.results[i][0].transcript;
+   if(e.results[i].isFinal)finalText+=part+" ";
+   else interim+=part;
+  }
+  if(finalText){
+   const existing=transcript.value.trimEnd();
+   transcript.value=(existing?existing+" ":"")+finalText.trim()+" ";
+   updateCount();
+  }
+  $("#editorState").textContent=interim?"در حال تشخیص: "+interim:"گفتار دریافت شد";
+ };
+ r.onerror=e=>{
+  if(runId!==recognitionRunId)return;
+  const fatal=["not-allowed","service-not-allowed","audio-capture"].includes(e.error);
+  if(fatal){
+   recording=false;
+   recognitionRunId++;
+   if(recognitionRestartTimer){clearTimeout(recognitionRestartTimer);recognitionRestartTimer=null}
+   updateRecordingUI(false);
+   hint.textContent=e.error==="audio-capture"?"میکروفون در دسترس نیست یا توسط برنامه دیگری استفاده می‌شود.": "دسترسی میکروفون داده نشد؛ مجوز میکروفون مرورگر را بررسی کن.";
+   $("#editorState").textContent="ضبط متوقف شد؛ متن دریافت‌شده حفظ شده است.";
+  }else{
+   hint.textContent="ارتباط تشخیص گفتار موقتاً قطع شد؛ تلاش برای ادامه ضبط…";
+  }
+ };
+ r.onend=()=>{
+  if(recognition===r)recognition=null;
+  if(!recording||runId!==recognitionRunId)return;
+  hint.textContent="اتصال گفتار قطع شد؛ در حال وصل مجدد…";
+  if(recognitionRestartTimer)clearTimeout(recognitionRestartTimer);
+  recognitionRestartTimer=setTimeout(()=>{
+   recognitionRestartTimer=null;
+   startRecognitionSession(runId);
+  },650);
+ };
+ try{r.start()}catch(error){
+  if(recognition===r)recognition=null;
+  if(recording&&runId===recognitionRunId){
+   hint.textContent="شروع دوباره تشخیص ممکن نشد؛ تلاش مجدد…";
+   if(recognitionRestartTimer)clearTimeout(recognitionRestartTimer);
+   recognitionRestartTimer=setTimeout(()=>{recognitionRestartTimer=null;startRecognitionSession(runId)},1000);
+  }
+ }
+}
+function stopRecording(){
+ recording=false;
+ recognitionRunId++;
+ if(recognitionRestartTimer){clearTimeout(recognitionRestartTimer);recognitionRestartTimer=null}
+ updateRecordingUI(false);
+ $("#editorState").textContent="ضبط متوقف شد؛ متن دریافت‌شده حفظ شد.";
+ const r=recognition;
+ recognition=null;
+ if(r){r.onend=null;r.onerror=null;try{r.stop()}catch(e){}}
+}
+recordBtn.addEventListener("click",()=>{
+ if(recording){stopRecording();return}
+ if(!currentUser){showAuth("برای ضبط صدای خودت هم باید اول با گوگل وارد حساب شوی.");return}
+ if(!window.isSecureContext){hint.textContent="برای استفاده از میکروفون، سایت باید روی HTTPS یا localhost اجرا شود.";return}
+ if(!(window.SpeechRecognition||window.webkitSpeechRecognition)){hint.textContent="این مرورگر از تشخیص گفتار پشتیبانی نمی‌کند. از Chrome یا Edge به‌روز استفاده کن.";return}
+ recording=true;
+ recognitionRunId++;
+ updateRecordingUI(true);
+ startRecognitionSession(recognitionRunId);
+});
 $("#language").addEventListener("change",()=>{if(recording)stopRecording()});
 $("#copyBtn").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(transcript.value);$("#copyBtn").textContent="کپی شد ✓";setTimeout(()=>$("#copyBtn").textContent="کپی متن",1400)}catch(e){transcript.select();document.execCommand("copy")}});
 async function loadHistory(){const list=$("#historyList");list.innerHTML="";if(!currentUser){list.innerHTML='<div class="empty">برای دیدن تاریخچه، وارد حساب گوگل شو.</div>';return}list.innerHTML='<div class="empty">در حال دریافت تاریخچه…</div>';const {data,error}=await supabaseClient.from("transcription_history").select("id,transcript,created_at").order("created_at",{ascending:false}).limit(50);list.innerHTML="";if(error){list.innerHTML='<div class="empty">دریافت تاریخچه ناموفق بود. دوباره صفحه را تازه‌سازی کن.</div>';console.error("History load error:",error);return}if(!data||!data.length){list.innerHTML='<div class="empty">هنوز متنی در حساب تو ذخیره نشده است.</div>';return}data.forEach(item=>{const el=document.createElement("article");el.className="history-item";const p=document.createElement("p");p.textContent=item.transcript;const sm=document.createElement("small");sm.textContent=new Date(item.created_at).toLocaleString("fa-IR");el.append(p,sm);el.addEventListener("click",()=>{transcript.value=item.transcript;updateCount();window.scrollTo({top:0,behavior:"smooth"})});list.append(el)})}
